@@ -1,0 +1,10 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#152925"><title>偷月亮的狐狸 · 月牙镇夜游记</title><link rel="stylesheet" href="/game.css"><script src="/game.js" defer></script></head>
+<body><main><header class="mast"><span><i></i> 月牙镇 · 童话游艺社</span><span>月夜小集 / 01</span></header>
+<section class="hero"><div class="copy"><div class="eyebrow">一则限时十轮的水边怪谈</div><h1>偷月亮的<span>狐狸</span></h1><p class="lead">狐狸拍了拍空果酱罐：“天亮以前，<br>我把月亮偷下来给你们看！”</p><div class="badges"><span id="mode">故事机准备中</span><span>单人 · 十轮</span></div></div>
+<div class="mapbox"><div class="maptitle"><span>水獭印刷所 · 夜行版</span><strong>月牙镇游览图</strong></div><div class="map"><img alt="月牙镇手绘地图：钟楼在西北、弯月坝在东北、邮亭在西南、月牙湾在东南" src="/map.svg">
+<button type="button" class="pin owl" data-place="owl">① 钟楼</button><button type="button" class="pin beaver" data-place="beaver">② 弯月坝</button><button type="button" class="pin snail" data-place="snail">③ 雨伞邮亭</button><button type="button" class="pin shore" data-place="shore">④ 月牙湾</button></div><div id="route" class="route"></div></div></section>
+<div class="status"><div>离天亮 <b id="remaining">10</b> 轮</div><div id="ticks" aria-hidden="true"></div><div id="bag">布口袋：空果酱罐</div></div>
+<section id="ending" hidden class="ending" aria-live="polite"></section>
+<div class="play"><section class="panel"><div class="eyebrow">此处可做什么</div><h2 id="place">雨伞邮亭</h2><p id="desc"></p><p id="trust"></p><label for="note">给它捎句话 <small>选「聊两句」时使用</small></label><textarea id="note" maxlength="180" rows="2" placeholder="比如：请告诉我，你和木牙怎么吵起来的？"></textarea><div id="buttons"></div><p id="tip" role="status">地图上点地点不花回合；做一件事才走一轮。</p></section>
+<section class="panel log"><div class="logtitle"><div><div class="eyebrow">沿途手记</div><h2>狐狸记事簿</h2></div><button type="button" id="new" class="plain">重新开局</button></div><ol id="events" aria-live="polite"></ol></section></div>
+<footer>月牙镇传信公约：谁听到了，谁才知道。<span>· ✦ ·</span></footer></main></body></html>

@@ -1,0 +1,9 @@
+[project]
+name = "fox-steals-the-moon"
+version = "0.1.0"
+description = "A ten-turn moonlit animal fable"
+requires-python = ">=3.10"
+dependencies = []
+
+[tool.uv]
+package = false
