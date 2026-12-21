@@ -9,15 +9,10 @@
 | dragon-wont-listen | 我家龙凭什么不听我的 | 仅立项卡，无可执行游戏 |
 | forbidden-moon | 全城禁止说“月亮” | 仅立项卡，无可执行游戏 |
 
-## Windows 一分钟开局
+## Windows 开玩
 
-从已有的 `agent_project` 目录打开 PowerShell：
+双击 [`games/fox-steals-the-moon/play.cmd`](games/fox-steals-the-moon/play.cmd)，浏览器会打开 **http://127.0.0.1:8781**。选择地图上的猫头鹰，故事就开始了。
 
-```powershell
-cd .\moonlit-arcade\games\fox-steals-the-moon
-uv run --offline python app.py
-```
-
-在浏览器打开 **http://127.0.0.1:8781**。点地图选人（免费），点行动花一轮。Ctrl+C 关服。需要本机有 uv 可发现的 Python 3.10 或以上；零第三方运行依赖，不装 Docker、不联网下载模型、不需要 key。若 uv 找不到解释器，请先用 `uv python list --only-installed` 确认；已有 Python 也可直接 `py -3 app.py`。端口占用时：`uv run --offline python app.py --port 8782`。
+需要已有 uv 和 Python 3.10 或以上，不安装额外依赖。同目录已有 `model.local.env` 时会读取它；没有就离线启动。若 8781 是别的程序，启动器会提醒，不会替你关闭进程或另开端口。
 
 内网模型、PM2、测试、开发结构与游戏规则见 [第一款游戏 README](games/fox-steals-the-moon/README.md)。
