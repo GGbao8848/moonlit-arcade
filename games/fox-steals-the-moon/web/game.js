@@ -144,7 +144,18 @@ function render() {
 }
 
 function eventNotice(action) {
-  const e = game.events.at(-1);
+  if (game.ending) return "";
+  const events = game.events.filter(e => e.turn === game.turn);
+  const courier = events.find(e => e.autonomous);
+  const lastPlayerBeat = events.filter(e => !e.autonomous).at(-1);
+  let line = playerNotice(action, lastPlayerBeat);
+  if (courier?.kind === "托信") line += " 它自己托慢递捎了封信，还没送到。";
+  if (courier?.kind === "送达") line += " 慢递送到了那封信，回执在狐狸手记里。";
+  if (courier?.kind === "退回") line += " 慢递退回了旧信，没人收到。";
+  return line.trim();
+}
+
+function playerNotice(action, e) {
   if (!e || game.ending) return "";
   if (e.kind === "送达") return "信送到了。原话在狐狸手记里。";
   if (e.kind === "对质") return "被当面问住了。对方拿出的信在狐狸手记里。";

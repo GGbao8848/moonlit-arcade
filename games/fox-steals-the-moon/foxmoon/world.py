@@ -23,9 +23,19 @@ CARDS = {
         "hint":("解释投递","我不钻门缝。请我送哪边的承诺，我才去当面收信、盖章、再交给另一边。"),
         "grudge":("讲旧信","一封道歉信在我壳上躺了三个月。没有收件人的地址，它哪儿也去不了。"),
         "warm":("递来邮票","慢归慢，没漏过一滴露水。给，这张邮票还带点薄荷味。")}}
+CHECK = {
+    "owl": ("觉得狐狸在遮掩，托慢递把自己亲耳听到的承诺送给木牙",
+            "你特地交代别说，倒叫我更想核对一遍。"),
+    "beaver": ("觉得狐狸在遮掩，托慢递把自己亲耳听到的承诺送给绒笔",
+               "越不让说，越得把话说平。")
+}
+# The offline character treats attempts to conceal the promise as suspicious.
+SUSPICIOUS = ("别告诉", "别让", "别跟", "别和", "别说出去", "别传", "别提",
+              "不要告诉", "不要跟", "不能告诉", "不许告诉", "不许说", "别声张",
+              "保密", "不要声张", "不准告诉", "不能说出去", "瞒着", "别露馅", "别给别人知道")
 BOAST = "狐狸把空果酱罐举过头顶：“天亮以前，我把月亮偷下来给你们看！”池塘里连蛙都不叫了。"
 
-@dataclass
+@dataclass(frozen=True)
 class Receipt:
     source: str
     pledge: str
@@ -33,12 +43,21 @@ class Receipt:
     to: str
     via: str       # direct or snail
     original: int  # turn on which fox made that promise
+    requested_by: str = ""   # fox or the NPC who commissioned the courier
+    requested_turn: int = 0
+
+@dataclass(frozen=True)
+class MailOrder:
+    statement: Receipt
+    requested_turn: int
 
 @dataclass
 class Mind:
     memory: list = field(default_factory=list)
     trust: int = 0
     confronted: bool = False
+    checked_once: bool = False
+    last_stamp_given: int = 0  # this character remembers handing its own letter to the courier
     def last(self, source):
         for r in reversed(self.memory):
             if r.source == source:
@@ -54,8 +73,12 @@ class Game:
     events: list = field(default_factory=lambda: [{"turn":0, "kind":"序幕","text":BOAST}])
     ending: str = ""
     reconciled: bool = False
-    def event(self, kind, text):
-        self.events.append({"turn":self.turns, "kind":kind, "text":text})
+    pending_mail: MailOrder | None = None
+    def event(self, kind, text, *, autonomous=False):
+        row = {"turn":self.turns, "kind":kind, "text":text}
+        if autonomous:
+            row["autonomous"] = True
+        self.events.append(row)
 
 def other(n):
     return "beaver" if n == "owl" else "owl"
@@ -71,6 +94,36 @@ def unsent(g, source):
     direct = g.minds[source].last(source)
     heard = g.minds[other(source)].last(source)
     return direct if direct and (not heard or heard.original < direct.original) else None
+
+def deliver(g, statement, requester, requested_turn):
+    """Only the snail can create these receipts; copy a genuine direct statement."""
+    src = statement.source
+    dst = other(src)
+    for party in ("snail", dst):
+        g.minds[party].memory.append(
+            Receipt(src, statement.pledge, g.turns, party, "snail", statement.original, requester, requested_turn)
+        )
+    g.minds[src].last_stamp_given = statement.original
+    g.minds[dst].confronted = False
+    prefix = f"应{DIRECT[requester]}第{requested_turn}轮的委托，" if requester != "fox" else ""
+    g.event("送达", f"{prefix}第{g.turns}轮，慢递从{DIRECT[src]}那里收走第{statement.original}轮的承诺"
+            f"『{PLEDGES[statement.pledge]}』，当面交给{DIRECT[dst]}。邮戳是湿的。",
+            autonomous=requester != "fox")
+
+
+def deliver_pending(g, order):
+    statement = order.statement
+    current = g.minds[statement.source].last(statement.source)
+    g.pending_mail = None
+    # Drop an obsolete snapshot rather than resurrecting it after a correction.
+    # Repeating the same promise is not a correction and cannot dodge the letter.
+    if current.pledge != statement.pledge:
+        g.event("退回", "新约替换了旧约，慢递把未送的旧信退回，没人收到。", autonomous=True)
+        return
+    already_heard = g.minds[other(statement.source)].last(statement.source)
+    if not already_heard or already_heard.original < statement.original:
+        deliver(g, statement, statement.source, order.requested_turn)
+
 
 def actions(g, n):
     if g.ending: return []
@@ -93,6 +146,7 @@ def actions(g, n):
 def step(g, place, act, note="", choose=None):
     if place not in PLACES or act not in dict(actions(g,place)):
         raise ValueError("这里不能做这个动作。")
+    earlier_order = g.pending_mail
     g.turns += 1
     g.place = place
     alias=DIRECT.get(place,"月牙湾")
@@ -117,24 +171,37 @@ def step(g, place, act, note="", choose=None):
         # A new statement does not invalidate a still-conflicting witnessed statement.
         m.confronted = act=="apologize" and contradiction(g,place)
     elif act.startswith("mail_"):
-        src=act[5:]; dst=other(src); d=unsent(g,src)
-        for party in ("snail", dst):
-            g.minds[party].memory.append(Receipt(src,d.pledge,g.turns,party,"snail",d.original))
-        g.minds[dst].confronted=False
-        g.event("送达",f"第{g.turns}轮，慢递从{DIRECT[src]}那里收走第{d.original}轮的承诺『{PLEDGES[d.pledge]}』，当面交给{DIRECT[dst]}。邮戳是湿的。")
+        src = act[5:]
+        deliver(g, unsent(g, src), "fox", g.turns)
+        if earlier_order and earlier_order.statement.source == src:
+            # A player can deliver the same (or newer) promise first; never add duplicate evidence.
+            g.pending_mail = None
     elif act=="talk":
         if place in ITEM and contradiction(g,place):
             g.event("回应",alias+"指了指那封盖过邮戳的信，等你说实话。")
         else:
-            cards=CARDS[place]
+            mind = g.minds[place]
+            cards = CARDS[place]
             fallback="warm" if any(w in note for w in ("请","谢","辛苦","对不起")) else ("grudge" if any(w in note for w in ("吵","梯子","上次","和好")) else "hint")
-            observations=[asdict(r) for r in g.minds[place].memory]
+            statement = mind.last(place)
+            compact = "".join(note.split())
+            if (place in CHECK and g.turns < 10 and statement and not mind.checked_once
+                    and statement.original > mind.last_stamp_given and earlier_order is None
+                    and any(word in compact for word in SUSPICIOUS)):
+                cards = {**cards, "check": CHECK[place]}
+                fallback = "check"
+            observations=[asdict(r) for r in mind.memory]
             ctx={"animal":NAMES[place],"persona":PERSONA[place],"fox_says":note,"memory":observations,
                  "trust":g.minds[place].trust,"intents":{k:v[0] for k,v in cards.items()}}
             picked, mode = choose(ctx,fallback) if choose else (fallback,"离线")
-            if picked not in cards: picked,mode=fallback,"离线兜底"
-            if picked=="warm": g.minds[place].trust = min(3,g.minds[place].trust+1)
+            if not isinstance(picked, str) or picked not in cards: picked,mode=fallback,"离线兜底"
+            if picked=="warm": mind.trust = min(3,mind.trust+1)
             g.event("回应·"+mode, alias+"：“"+cards[picked][1]+"”")
+            if picked == "check":
+                mind.checked_once = True
+                g.pending_mail = MailOrder(statement, g.turns)
+                g.event("托信", f"{alias}把第{statement.original}轮亲耳听到的承诺写好，托慢递送给{DIRECT[other(place)]}。信还没到。",
+                        autonomous=True)
     elif act=="borrow":
         m=g.minds[place]
         if not m.last(place):
@@ -152,9 +219,17 @@ def step(g, place, act, note="", choose=None):
     elif act=="scoop":
         g.ending = ("三只碗里的月亮｜圆满结局：两位老冤家扶稳长梯，三只碗各盛了一轮月亮。"
                     if g.reconciled else "果酱罐里的月亮｜狐狸沿星图爬下长梯，把月亮的倒影扣进罐里。今晚的牛，吹成了。")
+    # Finish the player's move first; a new receipt can only be used on a later visit.
+    # Manual delivery/reconciliation uses the snail this turn, so queued work waits.
+    if earlier_order is not None and g.pending_mail is earlier_order and not g.ending and not (
+        act.startswith("mail_") or act == "make_up"
+    ):
+        deliver_pending(g, earlier_order)
     if g.turns==10 and not g.ending:
         g.ending="没偷成的天亮｜太阳用一勺蜂蜜搅散了月亮。狐狸的果酱罐里只剩一只打嗝的蛙。"
-    if g.ending: g.event("终幕",g.ending)
+    if g.ending:
+        g.pending_mail = None
+        g.event("终幕",g.ending)
     return g
 
 def dict_label(n,a):
